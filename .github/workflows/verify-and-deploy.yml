@@ -35,7 +35,7 @@ jobs:
       - name: Repeat WebKit live fault-control layout acceptance
         run: npx playwright test e2e/lab.spec.ts --grep "minority retains" --project=webkit --repeat-each=12 --workers=1 --reporter=line --output=test-results/layout-stability
       - run: npm run benchmark --silent
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: browser-report
@@ -78,7 +78,7 @@ jobs:
         run: node scripts/verify-demo.mjs
         env:
           VALIDATION_OUTPUT: acceptance/production
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: production-acceptance
