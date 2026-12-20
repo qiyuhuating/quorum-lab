@@ -61,4 +61,4 @@ npm run benchmark
 
 尚未实现真实磁盘 IO、快照压缩、成员变更、客户端发现、恰好一次语义和线性一致读。自动写入目标由实验者的全局视图选择。
 
-[MIT](LICENSE) © 2026 qiyuhuating
+[MITNC-1.0](LICENSE) © 2026 qiyuhuating
