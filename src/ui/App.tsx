@@ -117,7 +117,7 @@ function LatestProposal({ node }: { node: NodeView }) {
   );
 }
 export function App() {
-  const { state, send, error, clearError } = useSimulator();
+  const { state, send, error, clearError, exportReady, readExport } = useSimulator();
   const snapshot = state?.snapshot;
   const [running, setRunning] = useState(false),
     [speed, setSpeed] = useState(1);
@@ -292,17 +292,18 @@ export function App() {
     await act({ type: 'advance', ms: 2000 });
     setNotice(`${primary.id} 已离线，新任期完成选举。`);
   }
-  async function exportExperiment() {
+  function exportExperiment() {
     setRunning(false);
     setTour(false);
-    const response = await execute({ type: 'export' });
-    if (response?.document) {
-      download(
-        JSON.stringify(response.document, null, 2),
-        `quorum-seed-${response.document.seed}.json`,
-      );
-      setNotice('实验已导出。包含随机种子和全部操作，可精确重放。');
+    const document = readExport();
+    if (!document) {
+      setNotice('实验状态尚未同步，请稍后重试。');
+      return;
     }
+    // Start the download within the user gesture, without awaiting a worker
+    // round trip (WebKit may otherwise abandon the download).
+    download(JSON.stringify(document, null, 2), `quorum-seed-${document.seed}.json`);
+    setNotice('实验已导出。包含随机种子和全部操作，可精确重放。');
   }
   async function importExperiment(file?: File) {
     if (!file) return;
@@ -670,7 +671,9 @@ export function App() {
                   />
                 </label>
                 <button onClick={reset}>↺ 重置</button>
-                <button onClick={exportExperiment}>↓ 导出实验</button>
+                <button onClick={exportExperiment} disabled={!exportReady}>
+                  ↓ 导出实验
+                </button>
                 <button onClick={() => fileInput.current?.click()}>↑ 导入</button>
                 <input
                   ref={fileInput}

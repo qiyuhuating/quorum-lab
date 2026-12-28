@@ -897,8 +897,14 @@ export class Simulator {
     return result;
   }
 
+  get actionCount(): number {
+    return this.actions.length;
+  }
+  exportActions(from = 0): Action[] {
+    return structuredClone(from === 0 ? this.actions : this.actions.slice(from));
+  }
   export(): ReplayDocument {
-    return { version: 1, seed: this.seed, actions: structuredClone(this.actions) };
+    return { version: 1, seed: this.seed, actions: this.exportActions() };
   }
   snapshot(): Snapshot {
     const sorted = [...this.latencies].sort((a, b) => a - b);
