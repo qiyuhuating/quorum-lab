@@ -10,7 +10,8 @@ let history: ReplayDocument | null = null;
 self.onmessage = (event: MessageEvent<Request & { id: number }>) => {
   const request = event.data;
   let result: Response['result'];
-  let document: ReplayDocument | undefined;
+  let replayUpdate: Response['replay'];
+  const previousCursor = sim.actionCount;
   let error: string | undefined;
   let story: Response['story'];
   try {
@@ -19,6 +20,7 @@ self.onmessage = (event: MessageEvent<Request & { id: number }>) => {
         const built = buildVoteEcho();
         sim = replay(built.document);
         history = built.document;
+        replayUpdate = { type: 'replace', document: history };
         break;
       }
       case 'story': {
@@ -27,6 +29,7 @@ self.onmessage = (event: MessageEvent<Request & { id: number }>) => {
         const built = buildPartitionStory();
         sim = replay(built.document, built.checkpoints[request.chapter]);
         history = built.document;
+        replayUpdate = { type: 'replace', document: history };
         story = {
           checkpoints: built.checkpoints,
           oldLeader: built.oldLeader,
@@ -47,20 +50,24 @@ self.onmessage = (event: MessageEvent<Request & { id: number }>) => {
             sim.act({ type: 'advance', ms: 200 });
           }
         }
+        replayUpdate = { type: 'replace', document: sim.export() };
         break;
       }
       case 'act':
         result = sim.act(request.action);
         history = null;
-        break;
-      case 'export':
-        document = history ?? sim.export();
+        replayUpdate = {
+          type: 'append',
+          keep: previousCursor,
+          actions: sim.exportActions(previousCursor),
+        };
         break;
       case 'load': {
         const doc = parseReplay(request.text);
         const restored = replay(doc);
         sim = restored;
         history = doc;
+        replayUpdate = { type: 'replace', document: history };
         break;
       }
       case 'seek': {
@@ -73,13 +80,22 @@ self.onmessage = (event: MessageEvent<Request & { id: number }>) => {
     }
   } catch (e) {
     error = e instanceof Error ? e.message : '实验执行失败。';
+    // Preserve the same export semantics even if an action mutated its log
+    // before throwing. Invalid preflight actions leave the replay untouched.
+    if (request.type === 'act' && !history && sim.actionCount > previousCursor) {
+      replayUpdate = {
+        type: 'append',
+        keep: previousCursor,
+        actions: sim.exportActions(previousCursor),
+      };
+    }
   }
   const response: Response = {
     id: request.id,
     snapshot: sim.snapshot(),
-    historyLength: history?.actions.length ?? sim.export().actions.length,
+    historyLength: history?.actions.length ?? sim.actionCount,
     result,
-    document,
+    replay: replayUpdate,
     error,
     story,
   };

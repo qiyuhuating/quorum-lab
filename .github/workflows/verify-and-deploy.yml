@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -35,7 +35,24 @@ jobs:
       - name: Repeat WebKit live fault-control layout acceptance
         run: npx playwright test e2e/lab.spec.ts --grep "minority retains" --project=webkit --repeat-each=12 --workers=1 --reporter=line --output=test-results/layout-stability
       - run: npm run benchmark --silent
-      - uses: actions/upload-artifact@v4
+      # The release job's artifact download is skipped on PRs; exercise the
+      # same archive/extract path on a small file before changing production.
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: release-transfer-smoke
+          path: package-lock.json
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/download-artifact@v8
+        if: github.event_name == 'pull_request'
+        with:
+          name: release-transfer-smoke
+          path: ${{ runner.temp }}/release-transfer-smoke
+      - name: Verify artifact round trip
+        if: github.event_name == 'pull_request'
+        run: cmp package-lock.json "$RUNNER_TEMP/release-transfer-smoke/package-lock.json"
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: browser-report
@@ -67,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -78,7 +95,7 @@ jobs:
         run: node scripts/verify-demo.mjs
         env:
           VALIDATION_OUTPUT: acceptance/production
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: production-acceptance
@@ -95,7 +112,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check release version
@@ -127,7 +144,7 @@ jobs:
         run: |
           git update-ref refs/heads/main "$GITHUB_SHA"
           python3 scripts/package-release.py
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.version.outputs.publish == 'true'
         with:
           name: production-acceptance

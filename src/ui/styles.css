@@ -15,7 +15,8 @@
   box-sizing: border-box;
 }
 html {
-  scroll-behavior: smooth;
+  /* Keep programmatic focus and pointer-driven scrolls immediately consistent. */
+  scroll-behavior: auto;
   scroll-padding-top: 20px;
 }
 body {
@@ -2248,9 +2249,6 @@ footer a {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {
